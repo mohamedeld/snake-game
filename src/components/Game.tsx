@@ -2,43 +2,82 @@ import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Colors } from "../styles/colors";
 import { PanGestureHandler } from "react-native-gesture-handler";
-import { Coordinate, Direction, GestureEventType } from "../types/types";
-import { useState } from "react";
-import { SNAKE_INITIAL_POSITION } from "../utils/constants";
+import { Direction, GestureEventType } from "../types/types";
+import { useEffect, useReducer, useState } from "react";
+import { MOVE_INTERVAL } from "../utils/constants";
 import Snake from "./Snake";
+import Food from "./Food";
+
+import Header from "./Header";
+import Score from "./Score";
+import { initialState, reducer } from "../reducer/gameReducer";
 
 const Game = () => {
-  const [direction, setDirection] = useState<Direction>(Direction.Right);
-  const [snake, setSnake] = useState<Coordinate[]>(SNAKE_INITIAL_POSITION);
-  const [food, setFood] = useState<Coordinate>(SNAKE_INITIAL_POSITION[0]);
-  const [isGamerOver, setIsGameOver] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
+  const [state, dispatch] = useReducer(reducer, initialState);
 
-  const moveSnake = () => {
-    const snakeHead = snake?.at(0);
-    const newHead = { ...snakeHead };
-  };
+  const { direction, snake, food, isGameOver, isPaused, score } = state;
+
+  useEffect(() => {
+    if (!isGameOver && !isPaused) {
+      const interval = setInterval(() => {
+        dispatch({ type: "MOVE_SNAKE" });
+      }, MOVE_INTERVAL);
+
+      return () => clearInterval(interval);
+    }
+  }, [isGameOver, isPaused]);
+
   const handleGesture = (e: GestureEventType) => {
-    const { translationX, translationY } = e?.nativeEvent;
-    if (Math.abs(translationX) > Math.abs(translationX)) {
+    const { translationX, translationY } = e.nativeEvent;
+
+    if (Math.abs(translationX) > Math.abs(translationY)) {
       if (translationX > 0) {
-        setDirection(Direction.Right);
+        dispatch({
+          type: "SET_DIRECTION",
+          payload: Direction.Right,
+        });
       } else {
-        setDirection(Direction.Left);
+        dispatch({
+          type: "SET_DIRECTION",
+          payload: Direction.Left,
+        });
       }
     } else {
       if (translationY > 0) {
-        setDirection(Direction.Down);
+        dispatch({
+          type: "SET_DIRECTION",
+          payload: Direction.Down,
+        });
       } else {
-        setDirection(Direction.Up);
+        dispatch({
+          type: "SET_DIRECTION",
+          payload: Direction.Up,
+        });
       }
     }
   };
+
+  const reloadGame = () => {
+    dispatch({ type: "RELOAD" });
+  };
+
+  const pauseGame = () => {
+    dispatch({ type: "TOGGLE_PAUSE" });
+  };
+
   return (
     <PanGestureHandler onGestureEvent={handleGesture}>
       <SafeAreaView style={styles.container}>
+        <Header
+          reloadGame={reloadGame}
+          pauseGame={pauseGame}
+          isPaused={isPaused}
+        >
+          <Score score={score} />
+        </Header>
         <View style={styles.boundaries}>
           <Snake snake={snake} />
+          <Food x={food?.x} y={food?.y} />
         </View>
       </SafeAreaView>
     </PanGestureHandler>
